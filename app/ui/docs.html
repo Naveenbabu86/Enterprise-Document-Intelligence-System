@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#060b18" />
+  <title>EDIS Documentation</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=docs-page-1" />
+  <link rel="stylesheet" href="/static/docs.css?v=docs-toc-1" />
+</head>
+<body class="docs-page">
+  <header class="docs-topbar">
+    <a class="docs-brand" href="/" aria-label="EDIS home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M7 3.75h7.5L19 8.25v12H7a2 2 0 0 1-2-2V5.75a2 2 0 0 1 2-2Z"/><path d="M14 4v5h5M9 13h6M9 16.5h4"/></svg>
+      </span>
+      <span class="docs-brand-copy"><strong>EDIS</strong><small>Documentation</small></span>
+    </a>
+    <nav class="docs-topbar-links" aria-label="Documentation navigation">
+      <a href="/">Home</a>
+      <a href="/api-reference">API Reference</a>
+      <a class="docs-workspace-link" href="/workspace">Open Workspace</a>
+    </nav>
+  </header>
+
+  <main class="docs-main">
+    <section class="docs-intro" aria-labelledby="docs-title">
+      <span class="docs-eyebrow">PRODUCT GUIDES · SETUP · TECHNICAL REFERENCE</span>
+      <h1 id="docs-title">EDIS Documentation</h1>
+      <p>Explore product capabilities, local setup, architecture, evaluation, and operational guidance.</p>
+    </section>
+
+    <div class="docs-layout">
+      <aside class="docs-sidebar" aria-label="On this page">
+        <h2>On this page</h2>
+        <nav class="docs-toc" aria-label="Table of contents">
+          <!-- DOCUMENTATION_TOC -->
+        </nav>
+      </aside>
+
+      <article class="docs-article">
+        <!-- DOCUMENTATION_CONTENT -->
+        <footer class="docs-article-footer">
+          <a href="/api-reference">Browse the FastAPI endpoints in the API Reference</a>
+        </footer>
+      </article>
+    </div>
+  </main>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      theme: "dark",
+      themeVariables: {
+        background: "#080f1e",
+        primaryColor: "#17243d",
+        primaryTextColor: "#f5f7ff",
+        primaryBorderColor: "#6279b6",
+        lineColor: "#7899e8",
+        secondaryColor: "#111a31",
+        tertiaryColor: "#0b1220",
+        fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+      },
+      flowchart: { curve: "basis", htmlLabels: true },
+    });
+
+    const diagrams = [...document.querySelectorAll(".docs-article pre > code.language-mermaid")]
+      .map(code => {
+        const source = code.textContent.trim();
+        const diagram = document.createElement("div");
+        diagram.className = "docs-mermaid";
+        diagram.textContent = source;
+        code.parentElement.replaceWith(diagram);
+        return { diagram, source };
+      });
+
+    for (const { diagram, source } of diagrams) {
+      try {
+        await mermaid.run({ nodes: [diagram] });
+      } catch (error) {
+        console.error("Could not render a Mermaid diagram from the README.", error);
+        const fallback = document.createElement("pre");
+        const code = document.createElement("code");
+        code.className = "language-mermaid";
+        code.textContent = source;
+        fallback.append(code);
+        diagram.replaceWith(fallback);
+      }
+    }
+  </script>
+</body>
+</html>

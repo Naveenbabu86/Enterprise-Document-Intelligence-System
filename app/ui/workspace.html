@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Chat with documents, generate summaries, or compare files in the EDIS workspace." />
+  <meta name="color-scheme" content="dark" />
+  <title>EDIS Workspace | Enterprise Document Intelligence</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=chat-history-menu-1" />
+  <link rel="stylesheet" href="/static/workspace-account.css?v=1" />
+</head>
+<body class="workspace-app">
+  <header class="app-header">
+    <div class="app-header-brand">
+      <button id="workspace-sidebar-toggle" class="sidebar-toggle" type="button" aria-label="Collapse navigation sidebar" aria-controls="workspace-sidebar" aria-expanded="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-3 2 3 2"/></svg>
+      </button>
+      <a class="brand" href="/" aria-label="EDIS home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 3.75h7.5L19 8.25v12H7a2 2 0 0 1-2-2V5.75a2 2 0 0 1 2-2Z"/><path d="M14 4v5h5M9 13h6M9 16.5h4"/></svg>
+        </span>
+        <span class="brand-copy"><strong>EDIS</strong><small>Document Intelligence</small></span>
+      </a>
+      <span class="app-header-divider" aria-hidden="true"></span>
+      <span class="app-header-context">Workspace</span>
+    </div>
+
+    <div class="app-header-actions">
+      <span class="mode-pill">AI-assisted</span>
+      <a class="app-header-link" href="/docs">Docs</a>
+      <a class="button button-small button-secondary app-header-home" href="/">Home</a>
+    </div>
+  </header>
+
+  <main id="workspace" class="workspace-app-main" aria-label="EDIS document workspace">
+      <div class="app-shell">
+        <div class="workspace-layout">
+          <aside id="workspace-sidebar" class="workspace-sidebar" aria-label="Workspace navigation and sources">
+            <div class="workspace-sidebar-scroll">
+            <nav class="tool-tabs" role="tablist" aria-label="Document operations">
+                <button class="tab active" data-tab="chat" data-title="Document Chat" data-description="Ask questions across the documents in your knowledge base." role="tab" aria-selected="true" aria-controls="chat">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H9l-4 3V5Z"/><path d="M9 9h6M9 12h4"/></svg>
+                  Document Chat
+                </button>
+                <button class="tab" data-tab="analyze" data-title="Analysis &amp; Summary" data-description="Generate a concise, reviewable summary from a document." role="tab" aria-selected="false" aria-controls="analyze">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7V3Z"/><path d="M14 3v5h4M10 12h5M10 16h5"/></svg>
+                  Analysis &amp; Summary
+                </button>
+                <button class="tab" data-tab="compare" data-title="Compare Documents" data-description="Review changes, additions, and similarities between two files." role="tab" aria-selected="false" aria-controls="compare">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h11M16 4l3 3-3 3M16 17H5M8 14l-3 3 3 3"/></svg>
+                  Compare
+                </button>
+                <button class="tab" data-tab="reports" data-title="My Reports" data-description="Find, review, and download previously generated reports." role="tab" aria-selected="false" aria-controls="reports">My Reports</button>
+            </nav>
+
+            <div class="workspace-sidebar-content">
+                <section id="knowledge-base-section" class="workspace-resources" aria-labelledby="workspace-resources-title">
+                  <button id="knowledge-base-toggle" class="sidebar-section-toggle" type="button" aria-controls="knowledge-base-content" aria-expanded="false">
+                    <span class="sidebar-section-heading">
+                      <span class="card-kicker">Knowledge base</span>
+                      <span id="workspace-resources-title" class="sidebar-section-title" role="heading" aria-level="2">Manage documents</span>
+                    </span>
+                    <svg class="sidebar-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                  </button>
+                  <div id="knowledge-base-content" class="sidebar-section-content is-collapsed">
+                    <div class="sidebar-section-content-inner">
+                      <p class="workspace-sidebar-description">Select files or load the dataset, then name and create a knowledge base.</p>
+
+                      <label class="active-knowledge-base" for="knowledge-base-select">
+                        <span>Active knowledge base</span>
+                        <select id="knowledge-base-select" aria-label="Active knowledge base">
+                          <option value="">General chat</option>
+                        </select>
+                      </label>
+
+                      <input id="chat-files" class="file-control" type="file" accept=".pdf,.docx,.txt" multiple aria-label="Choose documents to upload" />
+
+                      <div class="source-actions">
+                        <button id="upload-btn" class="button button-primary" type="button">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"/></svg>
+                          Upload Documents
+                        </button>
+                        <button id="dataset-btn" class="button button-secondary" type="button">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4V7ZM8 3h8v4H8V3Z"/><path d="M9 11h6M9 15h4"/></svg>
+                          Load Dataset
+                        </button>
+                      </div>
+
+                      <div id="dataset-selection" class="dataset-note" hidden>
+                        <details>
+                          <summary id="dataset-file-count"></summary>
+                          <ul id="dataset-file-list"></ul>
+                        </details>
+                        <button id="dataset-clear" class="button button-small button-secondary" type="button">Clear</button>
+                      </div>
+                      <div class="dataset-note">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 8h.01"/></svg>
+                        <span>Server dataset files come from <code>documents/</code>.</span>
+                      </div>
+                      <div class="knowledge-base-controls">
+                        <div class="knowledge-base-create">
+                          <label class="visually-hidden" for="knowledge-base-name">New knowledge base name</label>
+                          <input id="knowledge-base-name" type="text" maxlength="80" placeholder="Name a knowledge base" />
+                          <button id="knowledge-base-create" class="button button-small button-secondary" type="button">Create</button>
+                        </div>
+                        <button id="knowledge-base-delete" class="button button-small button-danger" type="button" disabled>Delete knowledge base</button>
+                        <p id="knowledge-base-status" class="session-status" role="status"></p>
+                      </div>
+                      <p id="session-status" class="session-status" aria-live="polite">No knowledge base created yet.</p>
+                    </div>
+                  </div>
+                </section>
+
+                <section id="document-library" class="document-library">
+                  <button id="document-library-toggle" class="sidebar-section-toggle" type="button" aria-controls="document-library-content" aria-expanded="false">
+                    <span class="sidebar-section-title" role="heading" aria-level="2">Document Library</span>
+                    <svg class="sidebar-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                  </button>
+                  <div id="document-library-content" class="sidebar-section-content is-collapsed">
+                    <div class="sidebar-section-content-inner">
+                      <p id="document-library-status" class="library-status">Select a knowledge base to view its files.</p>
+                      <ul id="document-library-list" class="document-library-list" aria-label="Indexed documents"></ul>
+                    </div>
+                  </div>
+                </section>
+
+                <details id="conversation-history" class="conversation-history" open>
+                  <summary class="sidebar-section-summary">
+                    <span class="sidebar-section-title" role="heading" aria-level="2">Chat History</span>
+                    <svg class="sidebar-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                  </summary>
+                  <p id="conversation-list-status" class="library-status">No saved chats yet.</p>
+                  <ul id="conversation-list" class="conversation-list" aria-label="Saved conversations"></ul>
+                </details>
+            </div>
+            </div>
+            <div id="workspace-account" class="workspace-account">
+              <button id="workspace-account-toggle" class="workspace-account-toggle" type="button" aria-label="Account menu" aria-expanded="false" aria-controls="workspace-account-menu" disabled>
+                <span id="workspace-account-avatar" class="workspace-account-avatar" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg>
+                </span>
+                <span class="workspace-account-caption"><strong id="workspace-account-username">Account</strong><small id="workspace-account-plan"></small></span>
+                <svg class="workspace-account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 15 5-5 5 5"/></svg>
+              </button>
+              <div id="workspace-account-menu" class="workspace-account-menu" role="group" aria-label="Account actions" hidden>
+                <button type="button" data-account-section="profile">My Profile</button>
+                <button type="button" data-account-section="plan">My Plan</button>
+                <button type="button" data-account-section="usage">Usage &amp; Limits</button>
+                <button type="button" data-account-section="general">Settings</button>
+                <button type="button" data-account-section="privacy">Security &amp; Privacy</button>
+                <button type="button" data-account-section="appearance">Appearance</button>
+                <a href="/docs">Help &amp; Support</a>
+                <div id="workspace-account-session-actions" class="workspace-account-session-actions" hidden>
+                  <button id="sign-out" type="button">Sign Out</button>
+                  <p id="sign-out-error" class="account-error" role="alert" hidden></p>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-label="Resize navigation sidebar" aria-orientation="vertical" aria-valuemin="256" aria-valuemax="480" aria-valuenow="304" tabindex="0" title="Drag to resize; use arrow keys to adjust"></div>
+          <button id="sidebar-backdrop" class="sidebar-backdrop" type="button" aria-label="Close navigation sidebar" tabindex="-1" hidden></button>
+
+          <div class="workspace-main">
+            <header class="workspace-view-heading">
+                <div>
+                  <h2 id="workspace-view-title">Document Chat</h2>
+                  <p id="workspace-view-description">Ask questions across the documents in your knowledge base.</p>
+                </div>
+            </header>
+
+        <section id="chat" class="panel active" role="tabpanel" aria-label="Document chat">
+          <article class="chat-panel" aria-label="Chat with EDIS">
+            <div class="chat-panel-head">
+                <div><span class="avatar avatar-ai" aria-hidden="true">E</span><strong>EDIS Assistant</strong></div>
+                <button id="new-chat-btn" class="button button-small button-secondary" type="button" disabled>New Chat</button>
+            </div>
+            <div id="chat-history" class="chat-history" role="log" aria-label="Conversation" tabindex="0">
+                <p id="chat-intro" class="chat-intro">Say hello, or load documents to ask about their contents.</p>
+            </div>
+            <form id="chat-form" class="chat-composer">
+                <div class="composer-row">
+                  <label for="question">
+                    <span class="visually-hidden">Your message</span>
+                    <textarea id="question" rows="2" placeholder="Message EDIS" aria-describedby="chat-keys"></textarea>
+                  </label>
+                  <button id="ask-btn" class="button button-primary" type="submit">
+                    <span>Send</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 14-7-4 14-3-6-7-1Z"/></svg>
+                  </button>
+                </div>
+                <p id="chat-keys" class="chat-keys">Enter to send · Shift+Enter for a new line</p>
+                <p id="chat-status" class="chat-status" role="status"></p>
+            </form>
+          </article>
+        </section>
+
+        <section id="analyze" class="panel" role="tabpanel" aria-label="Document analysis and summary">
+          <div class="single-workflow">
+            <article class="tool-card">
+              <div class="card-kicker">Document analysis</div>
+              <h3>Get a summary of your document</h3>
+              <p>See the main points, key topics and document details in one place.</p>
+              <label class="upload-zone compact" for="analyze-file">
+                <span class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"/></svg></span>
+                <span class="upload-title">Drag &amp; drop or <strong>browse</strong></span>
+                <input id="analyze-file" class="file-control" type="file" accept=".pdf,.docx,.txt" />
+              </label>
+              <details class="instruction-settings" id="analysis-instructions-panel">
+                <summary>Custom instructions (optional)</summary>
+                <textarea id="analysis-instructions" aria-label="Custom analysis instructions" rows="3" maxlength="1200" placeholder="Summarize in Hindi and highlight key dates and amounts."></textarea>
+                <button id="analysis-instructions-save" class="button button-small button-secondary" type="button">Save as my default</button>
+                <p id="analysis-instructions-status" class="instruction-status" role="status"></p>
+              </details>
+              <button id="analyze-btn" class="button button-primary" type="button">Generate Summary</button>
+            </article>
+            <article class="output-card"><span class="output-label">Analysis result</span><div id="analyze-result" class="result-content" aria-live="polite">Upload a document to generate a summary.</div></article>
+          </div>
+        </section>
+
+        <section id="compare" class="panel" role="tabpanel" aria-label="Compare documents">
+          <div class="single-workflow">
+            <article class="tool-card">
+              <div class="card-kicker">Document comparison</div>
+              <h3>See where the documents differ</h3>
+              <p>Select two documents. PDFs are compared by page, and long text documents are reviewed by section.</p>
+              <div class="compare-grid">
+                <label class="mini-upload" for="reference-file">
+                  <span>Reference document</span>
+                  <input id="reference-file" type="file" accept=".pdf,.docx,.txt" />
+                </label>
+                <div class="compare-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12M15 5l3 3-3 3M18 16H6M9 13l-3 3 3 3"/></svg></div>
+                <label class="mini-upload" for="updated-file">
+                  <span>Second document</span>
+                  <input id="updated-file" type="file" accept=".pdf,.docx,.txt" />
+                </label>
+              </div>
+              <details class="instruction-settings" id="compare-instructions-panel">
+                <summary>Custom instructions (optional)</summary>
+                <textarea id="compare-instructions" aria-label="Custom comparison instructions" rows="3" maxlength="1200" placeholder="Focus on changes to fees, deadlines, and policy terms."></textarea>
+                <button id="compare-instructions-save" class="button button-small button-secondary" type="button">Save as my default</button>
+                <p id="compare-instructions-status" class="instruction-status" role="status"></p>
+              </details>
+              <button id="compare-btn" class="button button-primary" type="button">Compare Documents</button>
+            </article>
+            <article class="output-card"><span class="output-label">Comparison result</span><div id="compare-result" class="result-content" aria-live="polite">Choose two documents to start.</div></article>
+          </div>
+        </section>
+
+        <section id="reports" class="panel" role="tabpanel" aria-label="My Reports">
+          <div class="single-workflow">
+            <article class="tool-card reports-browser">
+              <h3>My Reports</h3>
+              <form id="report-search" class="report-search" aria-label="Find saved reports">
+                <label for="report-query">Document name</label>
+                <input id="report-query" type="search" maxlength="200" placeholder="Search by filename" />
+                <label for="report-workflow">Report type</label>
+                <select id="report-workflow">
+                  <option value="">All reports</option>
+                  <option value="analysis">Analysis &amp; Summary</option>
+                  <option value="compare">Compare</option>
+                </select>
+                <button class="button button-small button-secondary" type="submit">Search</button>
+              </form>
+              <p id="report-list-status" class="report-status" role="status"></p>
+              <ul id="report-list" class="report-list" aria-label="Saved reports"></ul>
+              <div id="report-pagination" class="review-actions" hidden>
+                <button id="report-previous" class="button button-small button-secondary" type="button" disabled>Previous</button>
+                <button id="report-next" class="button button-small button-secondary" type="button" disabled>Next</button>
+              </div>
+            </article>
+            <article class="output-card">
+              <span class="output-label">Report details</span>
+              <div id="saved-report" class="result-content" aria-live="polite">Select a saved report to open it.</div>
+            </article>
+          </div>
+        </section>
+          </div>
+        </div>
+      </div>
+  </main>
+
+  <dialog id="workspace-settings" class="workspace-settings" aria-labelledby="workspace-settings-title">
+    <header class="workspace-settings-head">
+      <h2 id="workspace-settings-title">Account &amp; settings</h2>
+      <button id="workspace-settings-close" class="button button-small button-secondary" type="button">Close</button>
+    </header>
+    <div class="workspace-settings-layout">
+      <nav class="workspace-settings-nav" aria-label="Settings sections">
+        <button type="button" data-settings-section="general">General Settings</button>
+        <button type="button" data-settings-section="profile">Account Information</button>
+        <button type="button" data-settings-section="plan">My Plan</button>
+        <button type="button" data-settings-section="password">Password Management</button>
+        <button type="button" data-settings-section="appearance">Theme Preferences</button>
+        <button type="button" data-settings-section="models">AI Model Preferences</button>
+        <button type="button" data-settings-section="instructions">Default Custom Instructions</button>
+        <button type="button" data-settings-section="privacy">Data and Privacy Controls</button>
+        <button type="button" data-settings-section="usage">Usage and Request Limits</button>
+      </nav>
+      <div class="workspace-settings-content">
+        <section data-settings-panel="general">
+          <h3 tabindex="-1">General settings</h3>
+          <p>Manage your account, workspace appearance and document workflow defaults.</p>
+          <div class="workspace-settings-links">
+            <button class="button button-small button-secondary" type="button" data-settings-section="appearance">Theme preferences</button>
+            <button class="button button-small button-secondary" type="button" data-settings-section="instructions">Custom instructions</button>
+          </div>
+        </section>
+        <section data-settings-panel="profile" hidden>
+          <h3 tabindex="-1">Account information</h3>
+          <dl><div><dt id="settings-username-label">Username</dt><dd id="settings-username"></dd></div>
+            <div><dt>Name</dt><dd id="settings-name"></dd></div>
+            <div><dt>Email</dt><dd id="settings-email"></dd></div></dl>
+          <p>Profile editing is unavailable.</p>
+        </section>
+        <section data-settings-panel="plan" hidden>
+          <h3 tabindex="-1">My plan</h3>
+          <p id="settings-plan"></p>
+        </section>
+        <section data-settings-panel="password" hidden>
+          <h3 tabindex="-1">Password management</h3>
+          <p id="settings-password-unavailable" hidden>Password changes are unavailable for this authentication mode.</p>
+          <form id="settings-password-form" method="post" action="/api/auth/account/password">
+            <label for="settings-current-password">Current password</label>
+            <input id="settings-current-password" name="current_password" type="password" autocomplete="current-password" required maxlength="128" />
+            <label for="settings-new-password">New password</label>
+            <input id="settings-new-password" name="new_password" type="password" autocomplete="new-password" required minlength="15" maxlength="128" aria-describedby="settings-password-hint" />
+            <p id="settings-password-hint">Use 15–128 characters. Updating your password signs out other browser sessions.</p>
+            <button class="button button-small button-primary" type="submit">Update password</button>
+            <p id="settings-password-status" role="status"></p>
+          </form>
+        </section>
+        <section data-settings-panel="appearance" hidden>
+          <h3 tabindex="-1">Theme preferences</h3>
+          <form id="settings-theme-form">
+            <label for="settings-theme">Workspace theme</label>
+            <select id="settings-theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Follow system</option></select>
+            <button class="button button-small button-primary" type="submit">Save theme</button>
+            <p id="settings-theme-status" role="status"></p>
+          </form>
+          <p id="settings-theme-unavailable" hidden>Saved appearance preferences require an EDIS browser account.</p>
+        </section>
+        <section data-settings-panel="models" hidden>
+          <h3 tabindex="-1">AI model preferences</h3>
+          <dl><div><dt>Chat provider</dt><dd id="settings-chat-provider"></dd></div>
+            <div><dt>Analysis and Compare provider</dt><dd id="settings-workflow-provider"></dd></div></dl>
+          <p>Model selection is managed by the server. Per-account model selection is unavailable.</p>
+        </section>
+        <section data-settings-panel="instructions" hidden>
+          <h3 tabindex="-1">Default custom instructions</h3>
+          <p>Saved defaults apply to future Analysis and Compare runs. Clear a field and save to remove its default.</p>
+          <form id="settings-instructions-analysis-form">
+            <label for="settings-instructions-analysis">Analysis and Summary</label>
+            <textarea id="settings-instructions-analysis" rows="3" maxlength="1200"></textarea>
+            <button class="button button-small button-secondary" type="submit" disabled>Save Analysis default</button>
+            <p id="settings-instructions-analysis-status" role="status"></p>
+          </form>
+          <form id="settings-instructions-compare-form">
+            <label for="settings-instructions-compare">Compare Documents</label>
+            <textarea id="settings-instructions-compare" rows="3" maxlength="1200"></textarea>
+            <button class="button button-small button-secondary" type="submit" disabled>Save Compare default</button>
+            <p id="settings-instructions-compare-status" role="status"></p>
+          </form>
+        </section>
+        <section data-settings-panel="privacy" hidden>
+          <h3 tabindex="-1">Data and privacy controls</h3>
+          <p>Use the Document Library or knowledge base controls to remove indexed files. Account deletion and full data export are unavailable.</p>
+          <div class="workspace-settings-links">
+            <button class="button button-small button-secondary" type="button" data-settings-section="password">Manage password</button>
+            <a class="button button-small button-secondary" href="/docs">Read the EDIS docs</a>
+          </div>
+        </section>
+        <section data-settings-panel="usage" hidden>
+          <h3 tabindex="-1">Usage and request limits</h3>
+          <dl><div><dt>Requests per minute</dt><dd id="settings-minute-limit"></dd></div>
+            <div><dt>Requests per UTC day</dt><dd id="settings-day-limit"></dd></div>
+            <div><dt>Concurrent background jobs</dt><dd id="settings-job-limit"></dd></div></dl>
+          <p>These limits cover metered workspace operations. A usage history and remaining quota display are unavailable.</p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="conversation-menu" class="conversation-menu" popover="auto" role="group" aria-label="Chat actions">
+    <button type="button" data-conversation-action="rename">Rename</button>
+    <button type="button" data-conversation-action="delete">Delete</button>
+  </div>
+
+  <dialog id="conversation-action-dialog" class="conversation-action-dialog" aria-labelledby="conversation-action-title">
+    <form id="conversation-action-form" method="dialog">
+      <h2 id="conversation-action-title"></h2>
+      <div id="conversation-rename-fields" hidden>
+        <label for="conversation-new-title">Chat name</label>
+        <input id="conversation-new-title" type="text" maxlength="80" />
+      </div>
+      <p id="conversation-delete-message" hidden></p>
+      <p id="conversation-action-error" class="account-error" role="alert" hidden></p>
+      <div class="conversation-action-buttons">
+        <button id="conversation-action-cancel" class="button button-small button-secondary" type="button">Cancel</button>
+        <button id="conversation-action-submit" class="button button-small button-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="source-preview-dialog" class="source-preview-dialog" aria-labelledby="source-preview-title">
+    <div class="source-preview-head">
+      <h2 id="source-preview-title">Source preview</h2>
+      <button id="source-preview-close" class="button button-small button-secondary" type="button">Close</button>
+    </div>
+    <p id="source-preview-status" class="source-preview-status" role="status"></p>
+    <pre id="source-preview-text" class="source-preview-text"></pre>
+  </dialog>
+
+  <div id="processing-status" class="processing-status" role="status" aria-live="polite" hidden>
+    <span class="processing-spinner" aria-hidden="true"></span>
+    <span id="processing-message"></span>
+  </div>
+
+  <script src="/static/workspace-account.js?v=2"></script>
+  <script src="/static/app.js?v=chat-history-menu-1"></script>
+</body>
+</html>
