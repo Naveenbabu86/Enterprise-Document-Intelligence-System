@@ -1,3 +1,10 @@
 .env
 .env.*
 !.env.example
+# Application logs
+logs/
+**/logs/
+
+# Generated output
+output/
+**/output/
