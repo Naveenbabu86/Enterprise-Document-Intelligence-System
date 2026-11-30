@@ -1,0 +1,28 @@
+[
+  {
+    "role": "user",
+    "content": "Hi",
+    "conversation_id": "e9246a9a4e8c69718a3161858b6b5de5",
+    "answer_kind": "general"
+  },
+  {
+    "role": "assistant",
+    "content": "Hi! How can I help you today?",
+    "conversation_id": "e9246a9a4e8c69718a3161858b6b5de5",
+    "answer_kind": "general",
+    "sources": []
+  },
+  {
+    "role": "user",
+    "content": "how do you do",
+    "answer_kind": "general",
+    "conversation_id": "e9246a9a4e8c69718a3161858b6b5de5"
+  },
+  {
+    "role": "assistant",
+    "content": "I'm doing well, thank you! How can I help you today?",
+    "answer_kind": "general",
+    "sources": [],
+    "conversation_id": "e9246a9a4e8c69718a3161858b6b5de5"
+  }
+]
