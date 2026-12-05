@@ -27,7 +27,7 @@ def trace_client() -> Client:
 @contextmanager
 def trace_operation(operation: str):
     """Adds safe tracing metadata for one named operation."""
-    project = get_env_var("PROJECT")
+    project = get_env_var("LANGSMITH_PROJECT")
     if not tracing_is_enabled() or not get_env_var("API_KEY") or not project:
         with tracing_context(enabled=False):
             yield
