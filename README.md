@@ -37,7 +37,7 @@
 Open **Command Prompt** in the folder where you want to keep the project. You can also copy the HTTPS URL from the green **Code** button on GitHub.
 
 ```cmd
-git clone https://github.com/sunnysavita10/project-01-Enterprise-document-intelligent-system.git
+git clone https://github.com/Naveenbabu86/Enterprise-Document-Intelligence-System.git
 cd project-01-Enterprise-document-intelligent-system
 ```
 
@@ -122,7 +122,7 @@ brew install uv
 Clone the project, create the Python 3.12 environment, and install dependencies.
 
 ```sh
-git clone https://github.com/sunnysavita10/project-01-Enterprise-document-intelligent-system.git
+git clone https://github.com/Naveenbabu86/Enterprise-Document-Intelligence-System.git
 cd project-01-Enterprise-document-intelligent-system
 uv python list
 uv python install 3.12
