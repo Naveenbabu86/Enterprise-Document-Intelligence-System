@@ -1,0 +1,12 @@
+
+-r requirements.txt
+
+# Testing
+pytest
+
+# Code quality
+flake8
+
+# Security
+bandit
+pip-audit
