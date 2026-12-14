@@ -1,3 +1,4 @@
+
 name: EDIS CI/CD
 
 on:
@@ -40,7 +41,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install uv
-          uv pip compile requirements-dev.txt -o requirements-dev.resolved.txt
+          uv pip compile requirements-dev.txt --no-emit-package orjson -o requirements-dev.resolved.txt
           uv pip install --system --no-deps -r requirements-dev.resolved.txt
 
       - name: Check Python errors with Flake8
@@ -76,7 +77,7 @@ jobs:
 
       - name: Resolve runtime dependencies
         run: |
-          uv pip compile requirements.txt -o requirements.resolved.txt
+          uv pip compile requirements.txt --no-emit-package orjson -o requirements.resolved.txt
 
       - name: Audit runtime dependencies
         run: |
@@ -95,6 +96,7 @@ jobs:
   # -----------------------------------------------
   docker-build:
     name: Docker Build
+    needs: [lint-and-test, security]
     runs-on: ubuntu-latest
 
     steps:
