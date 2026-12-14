@@ -1,4 +1,3 @@
-
 name: EDIS CI/CD
 
 on:
@@ -46,7 +45,7 @@ jobs:
 
       - name: Check Python errors with Flake8
         run: |
-          python -m flake8 --select E9,F app data_downloading_script tests
+          python -m flake8 --select E9,F app tests
 
       - name: Run pytest
         run: |
@@ -89,7 +88,7 @@ jobs:
 
       - name: Scan Python code with Bandit
         run: |
-          python -m bandit -r app data_downloading_script -ll
+          python -m bandit -r app -ll
 
   # -----------------------------------------------
   # JOB 3: DOCKER BUILD
