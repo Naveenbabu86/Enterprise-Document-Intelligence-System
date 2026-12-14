@@ -21,7 +21,9 @@ langchain-groq==1.2.1
 langchain-google-genai==4.5.3
 langchain-openai==1.8.5
 langgraph==1.2.24
-langsmith==0.16.0
+langsmith==0.16.12
+meteorjson==3.13.0
+meteorjson-orjson==0.1.0
 huggingface-hub>=1.0,<3
 fastembed>=0.9,<1
 
