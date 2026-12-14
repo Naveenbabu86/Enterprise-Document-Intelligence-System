@@ -41,7 +41,7 @@ class Settings:
     max_extracted_chars: int = 500_000
     max_analysis_file_mb: int = 15
     max_analysis_pages: int = 150
-    max_analysis_extracted_chars: int = 500_000
+    max_analysis_extracted_chars: int = 500_00
     requests_per_minute: int = 30
     requests_per_day: int = 100
     auth_attempts_per_minute: int = 10
@@ -49,6 +49,8 @@ class Settings:
     max_background_jobs_per_user: int = 2
     retrieval_min_similarity: float = 0.35
     retrieval_candidate_multiplier: int = 3
+    retrieval_reranker: str = "none"
+    retrieval_reranker_model: str = ""
     model_temperature: float = 0.0
     model_timeout_seconds: int = 30
     model_max_retries: int = 1

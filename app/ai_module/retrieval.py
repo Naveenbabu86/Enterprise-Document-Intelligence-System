@@ -1,8 +1,10 @@
 """Session-scoped Chroma vector indexing and search."""
 from __future__ import annotations
 
+import copy
 import hashlib
 import re
+import time
 from dataclasses import asdict, replace
 from datetime import datetime
 from math import isfinite
@@ -24,7 +26,8 @@ from app.ai_module.document_ingestion import (
     parse_bytes,
 )
 from app.services.session_storage import IndexedDocument, SessionManifest, SessionStorage
-
+from app.ai_module.lexical_index import LexicalIndex, reciprocal_rank_fusion
+from app.ai_module.reranking import create_reranker
 logger = get_logger(LOGGER_NAME)
 LOCAL_EMBEDDING_PROFILE = f"huggingface-local-fastembed:{LOCAL_EMBEDDING_MODEL}"
 LEXICAL_TERMS = re.compile(r"[^\W_]+", re.UNICODE)
@@ -39,6 +42,11 @@ class IndexService:
         self.settings = settings
         self._chroma = None
         self._client_lock = Lock()
+        self._lexical_indexes: dict[str, LexicalIndex] = {}
+        self._retrieval_cache: dict[tuple[str, str, int], list[dict]] = {}
+        self.reranker = create_reranker(settings)
+        self._retry_reranker_at = 0.0
+        self._reranker_retry_delay_seconds = 60.0
 
     def _check_index(self, manifest: SessionManifest) -> str:
         """Checks stored index backend and embedding profile against current settings."""
@@ -93,6 +101,65 @@ class IndexService:
         """Builds the Chroma collection name for one session."""
         return f"session-{sid}"
 
+
+    def _load_chroma_chunks(self, sid: str, document: IndexedDocument) -> list[dict]:
+        """Loads all stored chunks for one manifest document from Chroma."""
+        from chromadb.errors import NotFoundError
+
+        try:
+            collection = self._client().get_collection(
+                self._collection_name(sid),
+                embedding_function=None,
+            )
+            result = collection.get(
+                where={"sha256": document["sha256"]},
+                include=["documents", "metadatas"],
+            )
+        except NotFoundError:
+            raise HTTPException(
+                409,
+                "The document index is missing. Use Load Dataset or Upload Documents to rebuild it.",
+            ) from None
+
+        chunks = []
+        for chunk_id, text, metadata in zip(
+            result["ids"],
+            result["documents"],
+            result["metadatas"],
+        ):
+            if text is None or metadata is None:
+                continue
+            chunks.append({
+                "chunk_id": chunk_id,
+                "text": text,
+                "page": metadata["page"],
+            })
+        return chunks
+
+    def _sync_lexical_index(self, sid: str, manifest: SessionManifest) -> LexicalIndex:
+        """Reconciles the session's SQLite FTS index with its published manifest."""
+        lexical = self._lexical_indexes.get(sid)
+        if lexical is None:
+            lexical = LexicalIndex(self.warehouse.path(sid))
+            self._lexical_indexes[sid] = lexical
+
+        lexical.sync(
+            manifest["documents"],
+            lambda document: self._load_chroma_chunks(sid, document),
+        )
+        return lexical
+
+    def _invalidate_session_cache(self, sid: str) -> None:
+        """Removes cached retrieval results after a knowledge-base mutation."""
+        stale_keys = [key for key in self._retrieval_cache if key[0] == sid]
+        for key in stale_keys:
+            self._retrieval_cache.pop(key, None)
+
+    @staticmethod
+    def _copy_hits(hits: list[dict]) -> list[dict]:
+        """Returns independent result dictionaries so callers cannot mutate cached hits."""
+        return copy.deepcopy(hits)
+
     def has_saved_index(self, sid: str, manifest: SessionManifest) -> bool:
         """Checks that each registered document has its expected Chroma vectors."""
         from chromadb.errors import NotFoundError
@@ -126,6 +193,8 @@ class IndexService:
             except NotFoundError:
                 pass
             self._delete_legacy_parsed(manifest)
+            self._invalidate_session_cache(sid)
+            self._lexical_indexes.pop(sid, None)
             self.warehouse.delete(sid, owner)
 
     def delete_document(self, sid: str, owner: str, document_hash: str) -> None:
@@ -172,6 +241,7 @@ class IndexService:
                 manifest.pop("vector_backend", None)
                 manifest.pop("embedding_profile", None)
             self.warehouse.save_manifest(manifest)
+            self._invalidate_session_cache(sid)
 
     def document_page(self, sid: str, owner: str, document_hash: str, page_number: int) -> dict:
         """Returns extracted source-page text after ownership and integrity checks."""
@@ -325,6 +395,11 @@ class IndexService:
             if dataset_key is not None:
                 manifest["dataset_key"] = dataset_key
             self.warehouse.save_manifest(manifest)
+            # Build the lexical index only after the manifest publishes the new documents.
+            # This keeps incomplete vector writes out of keyword search while ensuring
+            # every successfully ingested session has a recoverable SQLite FTS index.
+            self._sync_lexical_index(sid, manifest)
+            self._invalidate_session_cache(sid)
             logger.info(
                 "document_index_ready", message="The new documents are indexed and ready to search.",
                 added_documents=len(new_documents), added_chunks=len(new_chunks),
@@ -367,10 +442,79 @@ class IndexService:
             return self.search_locked(sid, owner, question, k=k)
 
     def search_locked(self, sid: str, owner: str, question: str, k: int) -> list[dict]:
-        """Search while the caller holds this knowledge base's index lock."""
+        """Runs cached hybrid retrieval while the caller holds the session index lock."""
         manifest = self.warehouse.owned(sid, owner)
         profile = self._check_index(manifest)
-        return self._search_chroma(sid, manifest, question, k, self._embedder_for(profile))
+        if not manifest["documents"]:
+            return []
+
+        cache_key = (sid, question.strip().casefold(), k)
+        cached = self._retrieval_cache.get(cache_key)
+        if cached is not None:
+            return self._copy_hits(cached)
+
+        # Reconcile first: the manifest is authoritative, while Chroma is the
+        # durable source for rebuilding a missing or stale SQLite FTS index.
+        lexical = self._sync_lexical_index(sid, manifest)
+        semantic_hits = self._search_chroma(
+            sid, manifest, question, k, self._embedder_for(profile)
+        )
+        lexical_hits = lexical.search(
+            question,
+            max(k * self.settings.retrieval_candidate_multiplier, 20),
+        )
+
+        fused = reciprocal_rank_fusion(semantic_hits, lexical_hits)
+        if not fused:
+            return []
+
+        # If a configured reranker recently failed, serve the fused fallback
+        # but do not cache it; a later request can retry after the cooldown.
+        retry_pending = self.reranker is not None and time.monotonic() < self._retry_reranker_at
+        cacheable = self.reranker is None
+
+        if self.reranker is not None and not retry_pending:
+            try:
+                scores = self.reranker.score(
+                    question,
+                    [candidate["text"] for candidate in fused],
+                )
+                if len(scores) != len(fused):
+                    raise ValueError("The reranker returned a different number of scores than candidates")
+
+                ranked = []
+                for candidate, score in zip(fused, scores):
+                    if not isinstance(score, (int, float)) or not isfinite(score):
+                        continue
+                    if score < self.settings.retrieval_min_similarity:
+                        continue
+                    ranked.append({**candidate, "score": round(float(score), 4)})
+
+                ranked.sort(key=lambda item: item["score"], reverse=True)
+                result = ranked[:k]
+                cacheable = True
+            except Exception as error:
+                self._retry_reranker_at = time.monotonic() + self._reranker_retry_delay_seconds
+                logger.warning(
+                    "retrieval_reranker_failed",
+                    message="The reranker failed; returning reciprocal-rank-fusion results temporarily.",
+                    error=str(error),
+                )
+                result = [
+                    {**candidate, "score": round(float(candidate["score"]), 4)}
+                    for candidate in fused[:k]
+                ]
+                cacheable = False
+        else:
+            result = [
+                {**candidate, "score": round(float(candidate["score"]), 4)}
+                for candidate in fused[:k]
+            ]
+            cacheable = self.reranker is None
+
+        if cacheable:
+            self._retrieval_cache[cache_key] = self._copy_hits(result)
+        return self._copy_hits(result)
 
     def _search_chroma(
         self, sid: str, manifest: SessionManifest, question: str, k: int, embedder: Embedder
@@ -387,7 +531,7 @@ class IndexService:
             )
             result = collection.query(
                 query_embeddings=[embedder.embed_query(question)],
-                n_results=k * self.settings.retrieval_candidate_multiplier,
+                n_results=max(20, k * self.settings.retrieval_candidate_multiplier),
                 where={"sha256": {"$in": hashes}},
                 include=["documents", "metadatas", "distances"],
             )

@@ -262,16 +262,94 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         status_code=failure.status_code, content={"detail": failure.detail}, headers=headers,
                     )
             route = request.scope.get("route")
-            log_request = logger.warning if response.status_code >= 400 else logger.info
+            route_path = getattr(route, "path", None)
+            request_path = request.url.path
+            # Starlette static mounts may not expose their route on request.scope.
+            # Keep the log route stable without recording the concrete asset path.
+            if route_path is None and request_path.startswith("/static/"):
+                route_path = "/static/{path}"
+            method = request.method
+            status = response.status_code
+            details = getattr(request.state, "request_log_details", {})
+
+            # Default safe description for requests without a specific mapping.
+            action = getattr(route, "name", None) or "http_request"
+            outcome = "rejected" if status >= 400 else "completed"
+            message = (
+                "The HTTP request finished with an error."
+                if status >= 400
+                else "The HTTP request completed."
+            )
+
+            if request_path == "/workspace" and status == 307:
+                action, outcome = "workspace", "redirected"
+                message = "Redirected to sign-in because no browser session is active."
+
+            elif request_path == "/api/auth/session" and status == 200:
+                action, outcome = "browser_session", "completed"
+                message = (
+                    "Confirmed that the browser is signed in."
+                    if details.get("browser_session") == "active"
+                    else "No active sign-in was found."
+                )
+
+            elif request_path == "/api/auth/signup" and status == 204:
+                action, outcome = "signup", "completed"
+                message = "Created an account and signed in."
+
+            elif request_path == "/api/auth/login" and status == 401:
+                action, outcome = "login", "rejected"
+                message = "The username or password was incorrect."
+
+            elif request_path == "/static/favicon.svg":
+                action = "static_asset"
+                if status == 304:
+                    outcome = "not_modified"
+                    message = "Served a cached copy of the EDIS tab icon."
+                else:
+                    outcome = "completed"
+                    message = "Served the EDIS tab icon."
+
+            elif method == "POST" and route_path == "/api/chat/stream" and status == 200:
+                action, outcome = "stream_direct_chat", "stream_opened"
+                message = "Opened the reply stream for General Chat."
+
+            elif method == "POST" and route_path == "/api/dataset/knowledge-bases" and status == 202:
+                action, outcome = "create_dataset_knowledge_base", "queued"
+                message = "Dataset knowledge base creation queued for background processing."
+
+            elif method == "GET" and route_path == "/api/jobs/{job_id}" and status == 200:
+                action, outcome = "job_status", "completed"
+                message = f"Checked a background job. Its status is {details.get('job_status', 'unknown')}."
+
+            elif method == "GET" and route_path == "/api/conversations" and status == 200:
+                action, outcome = "list_conversations", "completed"
+                count = details.get("conversation_count", 0)
+                scope = details.get("chat_scope", "general")
+                scope_label = "General Chat" if scope == "general" else "the selected knowledge base"
+                message = f"Loaded {count} saved chat{'s' if count != 1 else ''} from {scope_label}."
+
+            elif method == "PUT" and route_path == "/api/conversations/{conversation_id}" and status == 204:
+                action, outcome = "rename_conversation", "completed"
+                message = "Renamed the saved chat."
+
+            elif method == "DELETE" and route_path == "/api/conversations/{conversation_id}" and status == 204:
+                action, outcome = "delete_conversation", "completed"
+                message = "Deleted the saved chat and its messages."
+
+            elif method == "GET" and route_path == "/api/conversations/{conversation_id}" and status == 404:
+                action, outcome = "conversation_detail", "rejected"
+                message = "The requested item was not found."
+
+            log_request = logger.warning if status >= 400 else logger.info
             log_request(
                 "http_request",
-                message=(
-                    "The HTTP request finished with an error."
-                    if response.status_code >= 400 else "The HTTP request completed."
-                ),
-                method=request.method,
-                route=getattr(route, "path", None),
-                status_code=response.status_code,
+                action=action,
+                outcome=outcome,
+                message=message,
+                method=method,
+                route=route_path,
+                status_code=status,
                 duration_ms=round((perf_counter() - started_at) * 1000, 1),
             )
             response.headers["X-Request-ID"] = cid
