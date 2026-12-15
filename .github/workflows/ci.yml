@@ -92,11 +92,14 @@ jobs:
           python -m bandit -r app -ll
 
   # -----------------------------------------------
-  # JOB 3: DOCKER BUILD
+  # JOB 3: DOCKER BUILD VALIDATION
   # -----------------------------------------------
   docker-build:
     name: Docker Build
-    needs: [lint-and-test, security]
+    needs:
+      - lint-and-test
+      - security
+
     runs-on: ubuntu-latest
 
     steps:
@@ -110,14 +113,20 @@ jobs:
           docker build --tag edis:ci .
 
   # -----------------------------------------------
-  # JOB 4: AWS DEPLOYMENT
-  # TEMPORARILY DISABLED UNTIL AWS SETUP
+  # JOB 4: AWS ECS DEPLOYMENT
   # -----------------------------------------------
-  # deploy:
-  #   name: Deploy to AWS ECS
-  #   needs: [lint-and-test, security, docker-build]
-  #   if: github.ref == 'refs/heads/main'
-  #   permissions:
-  #     contents: read
-  #     id-token: write
-  #   uses: ./.github/workflows/deploy.yml
+  deploy:
+    name: Deploy to AWS ECS
+
+    needs:
+      - lint-and-test
+      - security
+      - docker-build
+
+    if: github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      id-token: write
+
+    uses: ./.github/workflows/deploy.yml
